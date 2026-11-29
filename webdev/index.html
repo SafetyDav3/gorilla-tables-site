@@ -18,69 +18,98 @@
 </header>
 <main>
 <article class="gft gft-doc">
-  <h1>Notes for the web developer</h1>
-  <p>This site is a working example of what we want fabricationtables.com to become: the same look and feel it has now, as a small set of pages, with the Gorilla Tables designer built in as a tool. Everything on it is static HTML, CSS and one script, so it drops into the existing WordPress theme page by page.</p>
+<h1>Notes for the web developer</h1>
 
-  <h2>The pages</h2>
-  <table>
-    <tr><th>Page</th><th>What it is</th><th>Notes</th></tr>
-    <tr><td><code>/</code></td><td>Home</td><td>Hero with the hotspot explorer, the details, the eleven standard sizes, the three ways to buy, a designer teaser, the shop, final call to action.</td></tr>
-    <tr><td><code>/tables/</code></td><td>Standard tables</td><td>The designer embedded on its Standard tables tab (<code>app.html?embed=1&amp;tab=standard</code>), then the price list and the adders as a plain table for search engines.</td></tr>
-    <tr><td><code>/design/</code></td><td>Design your own</td><td>The designer full screen under the site header. A design in the address is passed through to it.</td></tr>
-    <tr><td><code>/how/</code></td><td>Kit or welded</td><td>Comparison table and the seven assembly steps.</td></tr>
-    <tr><td><code>/shop/</code>, <code>/faq/</code>, <code>/contact/</code></td><td>About, FAQ, contact</td><td>The FAQ carries FAQPage structured data. The contact form opens an email on this demo; on the live site it should post to the shop.</td></tr>
-    <tr><td><code>/legal/</code></td><td>Terms, file licence, privacy</td><td>Drafts marked for DeWitt LLP's review. Not in force.</td></tr>
-  </table>
-  <p>All of them are generated from one script kept in the private source repository, so the header, footer and metadata are identical everywhere. You don't need the script; each page's HTML is complete on its own.</p>
+<p class="lead">This page describes how the table designer gets onto fabricationtables.com. It changed on
+19 November 2026: Gerarden now hosts the designer and prices every order, so your side is an embed and a cart.
+Nothing here asks you to copy an app, keep a price list, or work out what a table costs.</p>
 
-  <h2>The designer</h2>
-  <p>One self-contained HTML file, <code>design/app.html</code> (about 1 MB; fonts, 3D viewer and pricing all inside). Serve it as is: no sign-in, no server, no build step. It sits in an iframe inside a normal page with <code>?embed=1</code>, which drops its own brand bar and takes the site's fonts and colours:</p>
-<pre><code>&lt;iframe src="/design/app.html?embed=1" style="width:100%;height:calc(100vh - 104px);border:0"&gt;&lt;/iframe&gt;
-&lt;iframe src="/design/app.html?embed=1&amp;tab=standard" ...&gt;                       the Standard tables tab
-&lt;iframe src="/design/app.html?embed=1&amp;Table_L=96&amp;Table_W=48&amp;Legs=kd&amp;tier=parts" ...&gt;   a preloaded design</code></pre>
-  <p>The customer version is the short one: five steps (Size, Plate, Legs and stand, Finish, Review and order), no etching, none of the shop's fine-detail groups. It has no shop settings, no cost sheet and none of the file-writing code (no DXF, PDF or zip), so there is nothing to download from it: a customer designs, sees the price and orders, and the shop produces the files after the order is approved. The shop keeps its own full build.</p>
+<h2>What Gerarden hosts</h2>
 
-  <h2>How a design is described</h2>
-  <p>A design is a flat object of settings in inches. The designer reads one from the address and writes one into the cart message and the quote email:</p>
-<pre><code>{ "Table_L": 72, "Table_W": 48, "Top_Thick": 0.25, "Legs": "bolt", "Feet": "caster",
-  "Tool_Pan": false, "Stand_Color": "Raw steel", ... }</code></pre>
-  <p>Keep it with the order exactly as given: the shop rebuilds the table from it, and the same object opens in the shop's own copy of the designer for the laser files and the paperwork.</p>
+<p>One small service, run by the shop, at <code>https://tables.erganegroup.com</code> (a test copy at <code>https://tables-beta.erganegroup.com</code>, marked BETA). It does three things:</p>
 
-  <h2>Cart and quote</h2>
-  <p>When a customer presses <b>Add to cart</b>, the designer posts a message to the page it sits in:</p>
-<pre><code>window.addEventListener('message', e =&gt; {
-  if (!e.data || e.data.type !== 'gorilla-tables:add-to-cart') return;
-  const o = e.data.order;   // { tier: 'built' | 'parts' | 'files', price, size, config, rated_lb, weight_lb }
-  // add a WooCommerce line item: name = `${o.size} fixture table, ${o.tierName}`, price = o.price, meta = JSON.stringify(o.config)
-});</code></pre>
-  <p><b>Request a quote</b> opens an email to sales@fabricationtables.com with the design attached. Swap it for a form post if you prefer.</p>
+<ul>
+  <li><b>Serves the designer.</b> <code>GET /designer</code> returns the whole app in one HTML file. You put it
+      in an iframe. When the shop releases a new version it is live on your page immediately - there is nothing
+      for you to re-upload and nothing to go stale.</li>
+  <li><b>Prices a design.</b> <code>POST /quote</code>, with the shop's key, from your server. This is the
+      price the order is charged. The browser never decides a price and the shop's rates never leave the shop.</li>
+  <li><b>Makes the laser files.</b> <code>POST /files</code> returns a zip, for files-only orders, after
+      payment.</li>
+</ul>
 
-  <h2>Prices</h2>
-  <p>The designer prices from the 2026 price list (the same figures as the tables page): standard sizes at the list, custom sizes interpolated between them by area, the list's own adders for 3/8" top, tool pan, no legs, welding and powder, and the cost model only for options the list doesn't name. The price in the browser is what the customer sees; the price that goes on the order should be checked on the server from the design object (same rules, or simply the shop confirming the order before payment is taken).</p>
+<p>The designer is framed only by fabricationtables.com; the service refuses to be framed anywhere else.</p>
 
-  <h2>What the live site needs that this demo doesn't have</h2>
-  <ul>
-    <li><b>Checkout.</b> The cart message above into WooCommerce, with freight (LTL by ZIP) and liftgate as options.</li>
-    <li><b>Order approval.</b> Files-only orders are delivered after the shop approves the order (the designer never writes files on the customer's side).</li>
-    <li><b>The contact form</b> posting to the shop instead of opening an email.</li>
-    <li><b>Photos.</b> The hero and product photos are the current site's; more of real Gorilla tables would help.</li>
-  </ul>
+<h2>What your side does</h2>
 
-  <h2>Speed</h2>
-  <ul>
-    <li>Every page is static: HTML, one CSS file, one small script, fonts from Google. No framework, no build.</li>
-    <li>The designer is one file, loaded once; computing a table takes about 30 ms, the assembly pictures under a second.</li>
-    <li>Images are JPEGs sized for the page and lazy-loaded below the fold.</li>
-  </ul>
+<p>Two pieces, and neither of them needs to know anything about fixture tables.</p>
 
-  <h2>Files in this repository</h2>
-<pre><code>index.html, tables/, design/, how/, shop/, faq/, contact/, legal/   the pages
-design/app.html         the designer itself: one self-contained file
-assets/css/site.css     the site's own styles (gft.css carried over, plus the page layouts)
-assets/js/site.js       header, hero explorer, FAQ, contact form, cart message
-assets/img/             logo, photos, the link-preview card
-sitemap.xml, robots.txt, 404.html</code></pre>
-  <div class="gft-note">Questions: Dave at Gerarden Fabrication, 920-246-9567.</div>
+<h3>1. The embed</h3>
+
+<pre><code>&lt;iframe src="https://tables.erganegroup.com/designer?embed=1"
+        style="width:100%;height:calc(100vh - 160px);border:0"
+        title="Design your own fixture table"&gt;&lt;/iframe&gt;</code></pre>
+
+<h3>2. The cart</h3>
+
+<p>When a customer presses <b>Add to cart</b>, the designer posts one message to your page:</p>
+
+<pre><code>{
+  type: "gorilla-tables:add-to-cart",
+  order: {
+    tier: "built",              // "files", "parts" or "built"
+    tierName: "Fully built",
+    price: 3199,                // what the customer was shown - do NOT charge this
+    size: "48\" x 72\"",
+    config: { ... },            // the design: about 20 settings
+    rated_lb: 2200,
+    weight_lb: 478
+  }
+}</code></pre>
+
+<p>Your page takes <code>config</code> and <code>tier</code>, sends them to <b>your own server</b>, and your
+server calls <code>POST /quote</code> with the shop's key. The price that comes back is the price you charge.
+Store <code>config</code> and the <code>config_hash</code> on the order; the shop builds the table from them.
+Check the price again when the order is created, so a cart left open across a price change cannot pay an old
+price.</p>
+
+<p>Answer the designer so the button can tell the customer what happened:</p>
+
+<pre><code>source.postMessage({ type: "gorilla-tables:cart-result", ok: true, msg: "Added to your cart.", price: 3199 }, origin);</code></pre>
+
+<p>Check <code>event.origin</code> before you act on any of this, and never trust the price in the message.</p>
+
+<h2>If the site is WordPress and WooCommerce</h2>
+
+<p>All of the above is already written as a plugin: settings for the service address and key, the
+<code>[gorilla_designer]</code> shortcode, the cart handling with the price checked on the server, the design
+stored on the order, a second price check at checkout, and the laser files delivered on a paid files-only
+order through a link that is not guessable. Ask Dave for it rather than writing it again.</p>
+
+<h2>What the shop needs from you</h2>
+
+<ol>
+  <li>What is fabricationtables.com running - WordPress with WooCommerce, WordPress without a store, or
+      something else?</li>
+  <li>Can you install a plugin and add a page, or would you rather have code to drop in?</li>
+  <li>Can your server make an outbound HTTPS request? Everything above depends on it.</li>
+  <li>How do you want to take payment, and does the site already do it anywhere?</li>
+</ol>
+
+<h2>What is not built yet</h2>
+
+<ul>
+  <li><b>Freight.</b> Tables ship on a pallet by LTL. No carrier or class has been chosen, so nothing quotes
+      shipping yet.</li>
+  <li><b>Lead time.</b> The designer quotes a price and no date. The shop has to set that number.</li>
+  <li><b>Order PDFs.</b> The zip holds the laser files. Drawings and the assembly guide are made in the shop
+      app today.</li>
+</ul>
+
+<h2>Speed</h2>
+
+<p>The designer is about 1 MB and loads once. A price takes the service around 70 ms, and the designer asks
+only when the customer stops changing things.</p>
 </article>
 </main>
 <footer class="gft gft-footer"><div class="gft-footer-bottom"><span>© 2026 Gerarden Fabrication &amp; Design LLC</span><span><a href="../">Home</a> · <a href="../design/">The designer</a></span></div></footer>
